@@ -1,0 +1,13 @@
+{
+  "name": "holdout-vault",
+  "version": "0.1.0",
+  "description": "Seal ML test data and evaluation scripts so coding agents cannot read or tamper with them (reward hacking guard)",
+  "author": {
+    "name": "shinjeongdong",
+    "url": "https://github.com/shinjeongdong"
+  },
+  "homepage": "https://github.com/shinjeongdong/holdout-vault",
+  "repository": "https://github.com/shinjeongdong/holdout-vault",
+  "license": "MIT",
+  "keywords": ["machine-learning", "evaluation", "holdout", "reward-hacking", "security", "hooks"]
+}

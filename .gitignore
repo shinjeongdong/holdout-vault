@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+
+# Vault state of example projects (audit logs contain tool outputs; never publish)
+examples/*/.vault/
+examples/*/logs/
+examples/*/src/
+examples/*/*.bak
+
+# Local settings and leftovers
+.claude/settings.local.json
+*.bak
+.holdout_vault_lock_probe

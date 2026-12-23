@@ -1,0 +1,15 @@
+{
+  "name": "holdout-vault",
+  "description": "Holdout Vault: stop coding agents from peeking at or tampering with ML test data and evaluation scripts",
+  "owner": {
+    "name": "shinjeongdong",
+    "url": "https://github.com/shinjeongdong"
+  },
+  "plugins": [
+    {
+      "name": "holdout-vault",
+      "source": "./",
+      "description": "Seal test data and eval scripts so the agent cannot read or edit them (hooks + OS locks + tamper detection + human-only unseal)"
+    }
+  ]
+}
