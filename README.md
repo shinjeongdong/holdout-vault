@@ -1,5 +1,7 @@
 # Holdout Vault
 
+**English** | [한국어](README.ko.md)
+
 Holdout Vault helps protect ML test data and evaluation scripts from coding agents. It combines Claude Code hooks, optional Linux file locks, and integrity checks to reduce data leakage and detect tampering.
 
 You tell it which files are your held-out test set and your scoring script. The agent can still train, debug and iterate on everything else. Requests that would read or edit the sealed files are blocked, and if a sealed file changes anyway, you are told.
