@@ -67,6 +67,8 @@ def main() -> None:
     if hit is None and tool == "Grep":
         hit = sealed_inside(path, cwd, sealed)        # ② 이 경로 안에 봉인 항목이 있나
     if hit:
+        from holdout_vault.auditlog import write
+        write(project_dir, "Blocked", data, hook="guard_files", entry=hit)   # 차단 증거 (Pre만 있는 줄과 구별)
         block(block_message(hit, tool))
     sys.exit(0)
 

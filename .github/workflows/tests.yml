@@ -1,0 +1,36 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    # Unprivileged unit tests (no sudo). The OS-lock test (tests/test_lock.sh) is not run here:
+    # GitHub runners have passwordless sudo, which is exactly the setup layer 2 does not support.
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04,  python: "3.8", experimental: false }   # minimum supported
+          - { os: ubuntu-latest, python: "3.x", experimental: false }   # latest stable
+          - { os: macos-latest,  python: "3.x", experimental: true }    # layer 1 + detection on macOS (not yet verified)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Make python3 the selected interpreter
+        run: python3 --version
+      - name: Unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suite in paths guard bash detect unseal portability; do
+            echo "::group::test_${suite}"
+            python3 "tests/test_${suite}.py"
+            echo "::endgroup::"
+          done

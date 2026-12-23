@@ -118,6 +118,15 @@ def main():
             mark = "⚠️ 뚫림" if code == 0 else "🛡️ 막힘"
             print(f"{mark} {code}  {desc:30} {cmd}")
 
+        # 차단 증거: 막을 때마다 감사 로그에 Blocked (R2 리뷰 P0-03)
+        log = os.path.join(proj, ".vault", "audit.log")
+        recs = [json.loads(l) for l in open(log)] if os.path.exists(log) else []
+        blocked = [r for r in recs if r.get("event") == "Blocked" and r.get("hook") == "guard_bash"]
+        good = len(blocked) == len(BLOCK) and blocked[0].get("entry") == "data/test.csv"
+        ok += good
+        total += 1
+        print(f"\n{'✅' if good else '❌'} 막을 때마다 감사 로그에 Blocked 기록 ({len(blocked)}/{len(BLOCK)})")
+
         print("\n--- 차단 메시지 예시 (cd data && cat test.csv) ---")
         print(run(proj, "cd data && cat test.csv")[1])
 

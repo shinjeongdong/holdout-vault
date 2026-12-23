@@ -42,9 +42,13 @@ def main() -> None:
     try:
         result = scan(command, cwd, project_dir, sealed)
     except ScanError as e:
+        from holdout_vault.auditlog import write
         from holdout_vault.messages import t
+        write(project_dir, "Blocked", data, hook="guard_bash", reason="parse_error")
         block(t("guard_parse_error", err=e))
     if result:
+        from holdout_vault.auditlog import write
+        write(project_dir, "Blocked", data, hook="guard_bash", entry=result[0], matched=result[1][:200])
         block(block_message(*result))
     sys.exit(0)
 

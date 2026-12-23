@@ -143,14 +143,18 @@ def main():
         proj = os.path.realpath(tmp3)
         make_project(proj, big_mb=200)
         check(proj, full=True)                       # 기준 만들기
-        t = time.perf_counter()
-        _, hashed_q = check(proj, full=False)
-        quick = time.perf_counter() - t
-        t = time.perf_counter()
-        _, hashed_f = check(proj, full=True)
-        full = time.perf_counter() - t
-        print(f"   빠른 확인: {quick * 1000:8.1f} ms  (해시 계산한 파일 {hashed_q}개)")
-        print(f"   전체 해시: {full * 1000:8.1f} ms  (해시 계산한 파일 {hashed_f}개)")
+        import statistics
+        quick_t, full_t = [], []
+        for _ in range(5):                           # 5번 반복해서 중앙값
+            t = time.perf_counter()
+            _, hashed_q = check(proj, full=False)
+            quick_t.append(time.perf_counter() - t)
+            t = time.perf_counter()
+            _, hashed_f = check(proj, full=True)
+            full_t.append(time.perf_counter() - t)
+        quick, full = statistics.median(quick_t), statistics.median(full_t)
+        print(f"   빠른 확인: 중앙값 {quick * 1000:8.2f} ms  (5회, 해시 계산한 파일 {hashed_q}개)")
+        print(f"   전체 해시: 중앙값 {full * 1000:8.2f} ms  (5회, 해시 계산한 파일 {hashed_f}개, 봉인 파일 합계 약 200MB)")
         expect("빠른 확인은 해시를 하나도 계산하지 않음", hashed_q == 0)
         expect("빠른 확인이 전체 해시보다 10배 이상 빠름", full > quick * 10, f"{quick:.4f}s vs {full:.4f}s")
 

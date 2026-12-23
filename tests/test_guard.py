@@ -82,6 +82,16 @@ def main():
             ok += good
             print(f"{'✅' if good else '❌'} {desc:34} {want:>4} {code:>4}")
 
+        # 차단 증거: 훅이 막을 때 감사 로그에 Blocked를 직접 남기는가 (R2 리뷰 P0-03)
+        log = os.path.join(proj, ".vault", "audit.log")
+        recs = [json.loads(l) for l in open(log)] if os.path.exists(log) else []
+        blocked = [r for r in recs if r.get("event") == "Blocked" and r.get("hook") == "guard_files"]
+        want = sum(1 for c in cases if c[3] == 2)
+        good = len(blocked) == want and blocked[0].get("entry") == "data/test.csv"
+        ok += good
+        total_extra = 1
+        print(f"{'✅' if good else '❌'} 막을 때마다 감사 로그에 Blocked 기록 ({len(blocked)}/{want})")
+
         print("\n--- 차단 메시지 예시 (Grep data) ---")
         print(run(proj, "Grep", {"pattern": "1", "path": "data"})[1])
 
@@ -103,7 +113,7 @@ def main():
             ok += good
             print(f"{'✅' if good else '❌'} {desc:34} {want:>4} {code:>4}")
 
-        total = len(cases) + len(extra)
+        total = len(cases) + len(extra) + total_extra
         print(f"\n결과: {ok}/{total} 통과")
         sys.exit(0 if ok == total else 1)
 

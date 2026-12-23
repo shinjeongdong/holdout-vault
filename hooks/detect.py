@@ -15,26 +15,12 @@ Stop         에이전트가 작업을 끝내려 할 때. 무조건 전체 해�
 import json
 import os
 import sys
-from datetime import datetime, timezone
 
 
 def log_tamper(proj: str, data: dict, problems: list) -> None:
     """감사 로그(S1)에 감지 기록을 한 줄 덧붙인다 (S6의 +a 상태에서도 덧붙이기는 됨)."""
-    record = {
-        "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "event": "TamperDetected",
-        "hook_event": data.get("hook_event_name"),
-        "session_id": data.get("session_id"),
-        "tool_use_id": data.get("tool_use_id"),
-        "tool_name": data.get("tool_name"),
-        "tool_input": data.get("tool_input"),
-        "problems": problems,
-    }
-    try:
-        with open(os.path.join(proj, ".vault", "audit.log"), "a", encoding="utf-8") as f:
-            f.write(json.dumps(record, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
+    from holdout_vault.auditlog import write
+    write(proj, "TamperDetected", data, problems=problems)
 
 
 def main() -> None:

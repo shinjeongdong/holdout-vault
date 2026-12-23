@@ -1,6 +1,6 @@
 {
   "name": "holdout-vault",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Seal ML test data and evaluation scripts so coding agents cannot read or tamper with them (reward hacking guard)",
   "author": {
     "name": "shinjeongdong",
