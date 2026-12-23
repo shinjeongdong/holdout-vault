@@ -12,3 +12,6 @@ examples/*/*.bak
 .claude/settings.local.json
 *.bak
 .holdout_vault_lock_probe
+
+# Windows download markers (WSL)
+*:Zone.Identifier

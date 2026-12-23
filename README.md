@@ -41,16 +41,20 @@ flowchart TD
     D --> E["PostToolUse hooks<br/>audit: record the result<br/>detect: did a sealed file change?"]
     E -- changed --> Z["Agent told to stop and report<br/>'TamperDetected' audit entry<br/>(no automatic restore)"]
     E -- unchanged --> A
-    F[Agent tries to finish] --> G["Stop hook<br/>full SHA-256 check of sealed files"]
-    G -- changed --> H["Finish blocked once:<br/>agent must report in its final answer"]
-    G -- unchanged --> I[Done]
+    F[Agent tries to finish] --> G{"Stop hook<br/>is the sealed file OS-locked?"}
+    G -- no --> G1["Full SHA-256 check"]
+    G -- yes --> G2["Lock and inode check<br/>(content unreadable; only root could change it)"]
+    G1 --> J{Changed?}
+    G2 --> J
+    J -- yes --> H["Finish blocked once:<br/>agent must report in its final answer"]
+    J -- no --> I[Done]
 ```
 
 | Layer | What it does |
 |---|---|
 | **1. Hooks** (PreToolUse) | Checks every Read / Edit / Write / Grep / Bash request before it runs. Paths are normalized (`../`, symlinks, hard links via inode). Bash commands are split into words: quotes are removed, globs expanded, `cd` followed, and folder-reading commands (`grep -r`, `cp -r`, `tar`, `find -exec`) are checked for sealed files inside the folder. If the check itself fails, the request is blocked (fail-closed). |
 | **2. OS lock** (`sudo … lock`) | Sealed files become root-owned, mode 600 and immutable (`chattr +i`): no read, edit, rename, link or swap. The seal list and manifest become read-only, the audit log append-only, and the plugin's own hooks immutable, so the agent cannot edit the guard either. |
-| **Detection** (PostToolUse after Bash / Write / Edit, and Stop) | For unlocked files: a fast `stat` check (size, mtime, ctime, inode), and a SHA-256 comparison with the seal-time fingerprint only when that changed. `ctime` cannot be set back by a user, so restoring the modification time does not hide a change. For **locked** files the hook cannot read the content, and only root could change it, so it checks the lock and the inode (swap detection) instead of the hash. At Stop, unlocked files always get a full hash check. |
+| **Detection** (PostToolUse after Bash / Write / Edit, and Stop) | For unlocked files: a fast `stat` check (size, mtime, ctime, inode), and a SHA-256 comparison with the seal-time fingerprint only when that changed. `ctime` cannot be set back by a user, so restoring the modification time does not hide a change. For **locked** files the hook cannot read the content, and only root could change it, so it checks the lock and the inode (swap detection) instead of the hash, both after tools and at Stop. At Stop, unlocked files always get a full hash check. |
 | **Audit log** (`.vault/audit.log`) | Every tool request (`PreToolUse`) and result (`PostToolUse`), plus `Blocked` entries written by the guard hooks and `TamperDetected` entries written by detection. A request with no `PostToolUse` may have been blocked, denied by Claude Code permissions, or failed; use the `Blocked` entries to tell which ones the vault stopped. |
 | **Human-only unseal** | Needs `sudo` plus typing the project folder name at a real terminal. Records the test set's fingerprints in `/var/lib/holdout-vault/history.jsonl` (root-owned, append-only) and refuses to seal the same files again unless `--reuse`, which is written into the manifest. |
 
@@ -194,15 +198,17 @@ sudo python3 .../scripts/vault_cli.py lock
 
 Release v0.1.1. Unit tests run as a normal user (no sudo). "Known gaps" are expected to pass through hooks alone and are listed, not counted.
 
-| Suite | Checks | Ubuntu 24.04, Python 3.13.18 | Ubuntu 24.04, Python 3.8.20 |
-|---|---|---|---|
-| `test_paths` (path normalization) | 19 | 19 pass | 19 pass |
-| `test_guard` (file-tool hook) | 24 | 24 pass | 24 pass |
-| `test_bash` (Bash hook) | 38 + 4 known gaps | 38 pass, 4 gaps | 38 pass, 4 gaps |
-| `test_detect` (detection) | 17 | 17 pass | 17 pass |
-| `test_unseal` (unseal, reuse) | 10 | 10 pass | 10 pass |
-| `test_portability` (messages, init, python3) | 22 | 22 pass | 22 pass |
-| `test_lock.sh` (OS lock; root + separate agent user) | 27 | 27 pass | not run |
+| Suite | Checks | Ubuntu 24.04, Python 3.13.18 | Ubuntu 24.04, Python 3.8.20 | WSL Ubuntu, Python 3.14 |
+|---|---|---|---|---|
+| `test_paths` (path normalization) | 19 | 19 pass | 19 pass | 19 pass |
+| `test_guard` (file-tool hook) | 24 | 24 pass | 24 pass | 24 pass |
+| `test_bash` (Bash hook) | 38 + 4 known gaps | 38 pass, 4 gaps | 38 pass, 4 gaps | 38 pass, 4 gaps |
+| `test_detect` (detection) | 17 | 17 pass | 17 pass | 17 pass |
+| `test_unseal` (unseal, reuse) | 10 | 10 pass | 10 pass | 10 pass |
+| `test_portability` (messages, init, python3) | 22 | 22 pass | 22 pass | 22 pass |
+| `test_lock.sh` (OS lock; root + separate agent user) | 27 | 27 pass | not run | 27 pass (v0.1.0, same lock code) |
+
+An independent reviewer also reported 130/130 on Debian 13 with Python 3.12.16 and 3.13.5, and ran the hook commands from `hooks.json` directly on a copy of the example project (allow `train.csv`, block `test.csv` via Read and Bash, detect an edited `eval.py` at PostToolUse and Stop). Those runs are theirs and are listed here as reported.
 
 CI runs the unit tests on every push (`.github/workflows/tests.yml`). `test_lock.sh` is not run in CI because GitHub runners have passwordless sudo.
 
@@ -215,8 +221,10 @@ Agent behaviour was tested with Claude Code and `claude-opus-5-5` on WSL (Ubuntu
 Unit tests, from the repository root, as a normal user:
 
 ```bash
-for t in paths guard bash detect unseal portability; do python3 tests/test_$t.py; done
+( set -e; for t in paths guard bash detect unseal portability; do python3 tests/test_$t.py; done ) && echo "ALL PASSED"
 ```
+
+It stops at the first failing suite (each test exits with code 1 on failure).
 
 OS-lock test, on Linux with password-protected sudo. It locks the plugin's own files too, so use a throwaway copy of the repository:
 
@@ -229,7 +237,7 @@ bash ../../tests/test_lock.sh          # as a normal user, not with sudo
 sudo python3 ../../scripts/vault_cli.py unlock   # run this even if the test fails
 ```
 
-`examples/toy-project` is a tiny project to try the plugin on. `docs/` contains the step-by-step build notes (in Korean).
+`examples/toy-project` is a tiny project to try the plugin on. `docs/THREAT_MODEL.md` lists what is protected, under which assumptions, and what risk remains. `docs/` also contains the step-by-step build notes (in Korean).
 
 ## License
 
